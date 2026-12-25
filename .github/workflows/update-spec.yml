@@ -74,3 +74,59 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -am "Bump EasyEffects to v$VER"
           git push
+
+
+      # easyeffects uses Qt private API, so RPM ties each build to one Qt minor
+      # version. Bump Release when Fedora moves to another one.
+      - name: Rebuild on Qt change
+        run: |
+          set -eo pipefail
+
+          docker run -d --name fedora fedora:latest sleep infinity >/dev/null
+          # Without skip_if_unavailable=0, dnf reports an unreachable repo as an empty one.
+          q() { docker exec fedora dnf -q repoquery --setopt='*.skip_if_unavailable=0' --arch=x86_64 --latest-limit=1 "$@"; }
+          qt_tags() { { grep -oE 'Qt_6\.[0-9]+_PRIVATE_API' || true; } | sort -u; }
+
+          SPEC_VR=$(awk '/^Version:/ {v=$2} /^Release:/ {sub(/%.*/, "", $2); print v "-" $2; exit}' easyeffects.spec)
+          CHROOTS=$(curl -fsS 'https://copr.fedorainfracloud.org/api_3/project?ownername=coffeeicus&projectname=easyeffects-copr' \
+            | jq -r '.chroot_repos | to_entries[] | select(.key | test("^fedora-.*-x86_64$")) | "\(.key) \(.value)"')
+
+          STALE=
+          while read -r CHROOT URL <&3; do
+            REL=${CHROOT#fedora-}; REL=${REL%-x86_64}
+            COPR=(--repofrompath="copr-$REL,$URL" --repo="copr-$REL")
+
+            BUILT=$(q "${COPR[@]}" --qf '%{version}-%{release}\n' easyeffects)
+            # The spec is ahead: its build is pending or failed. Bumping again would loop.
+            if [ "${BUILT%.fc*}" != "$SPEC_VR" ]; then
+              echo "$CHROOT: has '${BUILT:-no build}', spec is $SPEC_VR, skipping"
+              continue
+            fi
+
+            NEED=$(q "${COPR[@]}" --requires easyeffects | qt_tags)
+            HAVE=$(q --releasever="$REL" --repo=fedora --repo=updates --provides qt6-qtdeclarative | qt_tags)
+            if [ -z "$HAVE" ]; then
+              echo "$CHROOT: could not read the Qt version from Fedora"
+              exit 1
+            fi
+
+            echo "$CHROOT: built with ${NEED:-no private API}, Fedora has $HAVE"
+            if [ -n "$NEED" ] && [ "$NEED" != "$HAVE" ]; then
+              STALE=$HAVE
+            fi
+          done 3<<< "$CHROOTS"
+
+          if [ -z "$STALE" ]; then
+            echo "No rebuild needed"
+            exit 0
+          fi
+
+          QT=$(echo "$STALE" | grep -oE '6\.[0-9]+')
+          NEW_VR="${SPEC_VR%-*}-$((${SPEC_VR##*-} + 1))"
+          sed -i -E "s/^(Release:[[:space:]]+).*/\1${NEW_VR##*-}%{?dist}/" easyeffects.spec
+          sed -i "s/^%changelog$/&\n* $(LC_ALL=C date -u '+%a %b %d %Y') coffeeicus <coffeelover@coffeelover.uk> - $NEW_VR\n- Rebuild for Qt $QT\n/" easyeffects.spec
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Rebuild for Qt $QT"
+          git push
