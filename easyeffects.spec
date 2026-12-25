@@ -2,7 +2,7 @@
 
 Name:           easyeffects
 Version:        8.3.3
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        Audio effects for PipeWire applications
 
 License:        GPL-3.0-or-later
@@ -140,6 +140,9 @@ appstream-util validate-relax --nonet %{buildroot}%{_datadir}/metainfo/com.githu
 
 
 %changelog
+* Sat Dec 26 2026 coffeeicus <coffeelover@coffeelover.uk> - 8.3.3-2
+- Rebuild for Qt 6.12
+
 * Sun Nov 22 2026 coffeeicus <coffeelover@coffeelover.uk> - 8.3.3-1
 - Update to 8.3.3
 - Full changelog: https://wwmm.github.io/easyeffects/community/CHANGELOG.html
