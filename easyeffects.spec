@@ -1,8 +1,8 @@
 %global _binary_payload w22T0.zstdio
 
 Name:           easyeffects
-Version:        8.3.3
-Release:        2%{?dist}
+Version:        8.4.0
+Release:        1%{?dist}
 Summary:        Audio effects for PipeWire applications
 
 License:        GPL-3.0-or-later
@@ -140,6 +140,10 @@ appstream-util validate-relax --nonet %{buildroot}%{_datadir}/metainfo/com.githu
 
 
 %changelog
+* Thu Dec 31 2026 coffeeicus <coffeelover@coffeelover.uk> - 8.4.0-1
+- Update to 8.4.0
+- Full changelog: https://wwmm.github.io/easyeffects/community/CHANGELOG.html
+
 * Sat Dec 26 2026 coffeeicus <coffeelover@coffeelover.uk> - 8.3.3-2
 - Rebuild for Qt 6.12
 
